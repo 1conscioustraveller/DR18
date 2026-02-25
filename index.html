@@ -1,0 +1,983 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DaVinci Resolve 18 - The Sacred Workflow Order</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&family=JetBrains+Mono:wght@400;700&display=swap');
+        
+        :root {
+            --resolve-bg: #0a0a0a;
+            --resolve-panel: #1a1a1a;
+            --resolve-border: #2a2a2a;
+            --resolve-accent: #ff6b00;
+            --resolve-accent-hover: #ff8533;
+            --text-primary: #ffffff;
+            --text-secondary: #a0a0a0;
+            --danger: #ff3333;
+            --success: #00ff88;
+            --warning: #ffcc00;
+            --step-1: #3b82f6;
+            --step-2: #8b5cf6;
+            --step-3: #ec4899;
+            --step-4: #f59e0b;
+            --step-5: #10b981;
+            --step-6: #06b6d4;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--resolve-bg);
+            color: var(--text-primary);
+            line-height: 1.6;
+            overflow-x: hidden;
+        }
+
+        /* Animated background grid */
+        .bg-grid {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: 
+                linear-gradient(rgba(255, 107, 0, 0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255, 107, 0, 0.03) 1px, transparent 1px);
+            background-size: 50px 50px;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 2rem;
+            position: relative;
+            z-index: 1;
+        }
+
+        header {
+            text-align: center;
+            padding: 3rem 0;
+            border-bottom: 2px solid var(--resolve-border);
+            margin-bottom: 3rem;
+        }
+
+        .logo {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.9rem;
+            color: var(--resolve-accent);
+            letter-spacing: 3px;
+            margin-bottom: 1rem;
+            text-transform: uppercase;
+        }
+
+        h1 {
+            font-size: 3rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, #fff 0%, var(--resolve-accent) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 1rem;
+        }
+
+        .subtitle {
+            color: var(--text-secondary);
+            font-size: 1.2rem;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .warning-banner {
+            background: linear-gradient(90deg, rgba(255, 51, 51, 0.1), rgba(255, 107, 0, 0.1));
+            border: 1px solid var(--danger);
+            border-radius: 12px;
+            padding: 1.5rem;
+            margin: 2rem 0;
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(255, 51, 51, 0.4); }
+            50% { box-shadow: 0 0 20px 0 rgba(255, 51, 51, 0.2); }
+        }
+
+        .warning-icon {
+            font-size: 2rem;
+            animation: shake 0.5s infinite;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: rotate(0deg); }
+            25% { transform: rotate(-10deg); }
+            75% { transform: rotate(10deg); }
+        }
+
+        .workflow-container {
+            display: flex;
+            flex-direction: column;
+            gap: 2rem;
+            position: relative;
+        }
+
+        /* Connection line */
+        .connection-line {
+            position: absolute;
+            left: 2rem;
+            top: 0;
+            bottom: 0;
+            width: 4px;
+            background: linear-gradient(to bottom, 
+                var(--step-1) 0%, 
+                var(--step-2) 20%, 
+                var(--step-3) 40%, 
+                var(--step-4) 60%, 
+                var(--step-5) 80%, 
+                var(--step-6) 100%);
+            z-index: 0;
+            border-radius: 2px;
+        }
+
+        .step-card {
+            background: var(--resolve-panel);
+            border: 2px solid var(--resolve-border);
+            border-radius: 16px;
+            padding: 2rem;
+            margin-left: 5rem;
+            position: relative;
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            cursor: pointer;
+            overflow: hidden;
+        }
+
+        .step-card::before {
+            content: '';
+            position: absolute;
+            left: -5rem;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 1rem;
+            height: 1rem;
+            background: inherit;
+            border-radius: 50%;
+            border: 4px solid var(--resolve-bg);
+            box-shadow: 0 0 0 4px currentColor;
+            z-index: 2;
+        }
+
+        .step-card:hover {
+            transform: translateX(10px);
+            border-color: currentColor;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+        }
+
+        .step-card.active {
+            border-color: currentColor;
+            box-shadow: 0 0 30px currentColor;
+        }
+
+        .step-header {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .step-number {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 3rem;
+            font-weight: 700;
+            opacity: 0.3;
+            line-height: 1;
+        }
+
+        .step-title {
+            font-size: 1.5rem;
+            font-weight: 700;
+        }
+
+        .step-module {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.8rem;
+            padding: 0.25rem 0.75rem;
+            background: rgba(255,255,255,0.1);
+            border-radius: 20px;
+            margin-left: auto;
+        }
+
+        .step-content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+            opacity: 0;
+            max-height: 0;
+            overflow: hidden;
+            transition: all 0.5s ease;
+        }
+
+        .step-card.active .step-content {
+            opacity: 1;
+            max-height: 500px;
+        }
+
+        .visual-aid {
+            background: rgba(0,0,0,0.3);
+            border-radius: 12px;
+            padding: 1.5rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 200px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .node-editor-viz {
+            width: 100%;
+            height: 150px;
+            background: #0f0f0f;
+            border-radius: 8px;
+            position: relative;
+            border: 1px solid #333;
+        }
+
+        .node {
+            position: absolute;
+            background: #2a2a2a;
+            border: 2px solid #444;
+            border-radius: 8px;
+            padding: 0.5rem 1rem;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.7rem;
+            transition: all 0.3s;
+        }
+
+        .node.active {
+            border-color: var(--resolve-accent);
+            box-shadow: 0 0 20px rgba(255, 107, 0, 0.3);
+        }
+
+        .connection {
+            position: absolute;
+            height: 2px;
+            background: #444;
+            transform-origin: left center;
+        }
+
+        .connection.active {
+            background: var(--resolve-accent);
+            box-shadow: 0 0 10px var(--resolve-accent);
+        }
+
+        .why-order-matters {
+            background: rgba(255, 107, 0, 0.05);
+            border-left: 4px solid var(--resolve-accent);
+            padding: 1rem;
+            border-radius: 0 8px 8px 0;
+            margin-top: 1rem;
+        }
+
+        .why-order-matters h4 {
+            color: var(--resolve-accent);
+            margin-bottom: 0.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .color-flow-demo {
+            width: 100%;
+            height: 100px;
+            background: linear-gradient(90deg, #1a1a1a 0%, #2a2a2a 100%);
+            border-radius: 8px;
+            position: relative;
+            overflow: hidden;
+            margin-top: 1rem;
+        }
+
+        .color-clip {
+            position: absolute;
+            height: 60px;
+            top: 20px;
+            border-radius: 4px;
+            transition: all 0.5s;
+        }
+
+        .controls {
+            display: flex;
+            gap: 1rem;
+            margin-top: 2rem;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        button {
+            background: var(--resolve-panel);
+            border: 2px solid var(--resolve-border);
+            color: var(--text-primary);
+            padding: 1rem 2rem;
+            border-radius: 8px;
+            font-family: 'Inter', sans-serif;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        button:hover {
+            border-color: var(--resolve-accent);
+            background: rgba(255, 107, 0, 0.1);
+        }
+
+        button.primary {
+            background: var(--resolve-accent);
+            border-color: var(--resolve-accent);
+            color: #000;
+        }
+
+        button.primary:hover {
+            background: var(--resolve-accent-hover);
+        }
+
+        .interactive-demo {
+            background: var(--resolve-panel);
+            border-radius: 16px;
+            padding: 2rem;
+            margin-top: 3rem;
+            border: 2px solid var(--resolve-border);
+        }
+
+        .demo-title {
+            font-size: 1.5rem;
+            margin-bottom: 1rem;
+            text-align: center;
+        }
+
+        .sequence-game {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1rem;
+            margin: 2rem 0;
+        }
+
+        .sequence-slot {
+            background: rgba(0,0,0,0.3);
+            border: 2px dashed var(--resolve-border);
+            border-radius: 12px;
+            padding: 1.5rem;
+            text-align: center;
+            min-height: 100px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            transition: all 0.3s;
+        }
+
+        .sequence-slot.correct {
+            border-color: var(--success);
+            background: rgba(0, 255, 136, 0.1);
+        }
+
+        .sequence-slot.wrong {
+            border-color: var(--danger);
+            background: rgba(255, 51, 51, 0.1);
+            animation: shake 0.5s;
+        }
+
+        .draggable-item {
+            background: var(--resolve-panel);
+            border: 2px solid var(--resolve-border);
+            border-radius: 8px;
+            padding: 1rem;
+            cursor: move;
+            transition: all 0.3s;
+            user-select: none;
+        }
+
+        .draggable-item:hover {
+            border-color: var(--resolve-accent);
+            transform: scale(1.05);
+        }
+
+        .draggable-item.dragging {
+            opacity: 0.5;
+        }
+
+        .pool {
+            display: flex;
+            gap: 1rem;
+            flex-wrap: wrap;
+            justify-content: center;
+            margin-top: 2rem;
+            padding: 1rem;
+            background: rgba(0,0,0,0.2);
+            border-radius: 12px;
+            min-height: 80px;
+        }
+
+        .result-message {
+            text-align: center;
+            font-size: 1.2rem;
+            font-weight: 600;
+            margin-top: 1rem;
+            min-height: 2rem;
+        }
+
+        .success-text { color: var(--success); }
+        .error-text { color: var(--danger); }
+
+        @media (max-width: 768px) {
+            .step-content {
+                grid-template-columns: 1fr;
+            }
+            h1 { font-size: 2rem; }
+            .step-card { margin-left: 3rem; }
+            .connection-line { left: 1rem; }
+        }
+
+        .progress-bar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            height: 4px;
+            background: var(--resolve-accent);
+            z-index: 1000;
+            transition: width 0.3s;
+        }
+
+        .tooltip {
+            position: absolute;
+            background: var(--resolve-panel);
+            border: 1px solid var(--resolve-border);
+            padding: 0.5rem 1rem;
+            border-radius: 6px;
+            font-size: 0.8rem;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.3s;
+            z-index: 100;
+        }
+    </style>
+</head>
+<body>
+    <div class="bg-grid"></div>
+    <div class="progress-bar" id="progressBar"></div>
+    
+    <div class="container">
+        <header>
+            <div class="logo">DaVinci Resolve 18</div>
+            <h1>The Sacred Workflow Order</h1>
+            <p class="subtitle">Why sequence matters in professional video editing & color correction</p>
+        </header>
+
+        <div class="warning-banner">
+            <span class="warning-icon">⚠️</span>
+            <div>
+                <strong>Critical Warning:</strong> Color correction results are permanently compromised if these steps are performed out of order. The node-based color pipeline in Resolve is sequential—data flows from left to right, and each stage affects the next.
+            </div>
+        </div>
+
+        <div class="workflow-container">
+            <div class="connection-line"></div>
+
+            <!-- Step 1: Media & Organization -->
+            <div class="step-card" style="color: var(--step-1)" onclick="toggleStep(this)">
+                <div class="step-header">
+                    <span class="step-number">01</span>
+                    <div>
+                        <div class="step-title">Media Import & Organization</div>
+                        <div style="color: var(--text-secondary); font-size: 0.9rem;">Foundation before creation</div>
+                    </div>
+                    <span class="step-module">Media Pool</span>
+                </div>
+                <div class="step-content">
+                    <div class="visual-aid">
+                        <div class="node-editor-viz" id="step1-viz">
+                            <div class="node active" style="left: 10%; top: 20%;">Media Pool</div>
+                            <div class="node" style="left: 40%; top: 20%;">Bins</div>
+                            <div class="node" style="left: 70%; top: 20%;">Metadata</div>
+                            <div class="connection active" style="left: 25%; top: 28%; width: 12%;"></div>
+                            <div class="connection" style="left: 55%; top: 28%; width: 12%;"></div>
+                        </div>
+                        <p style="margin-top: 1rem; font-size: 0.9rem; color: var(--text-secondary);">
+                            Proper organization prevents broken links later
+                        </p>
+                    </div>
+                    <div>
+                        <h3 style="margin-bottom: 1rem; color: var(--step-1);">Why First?</h3>
+                        <ul style="list-style: none; display: flex; flex-direction: column; gap: 0.5rem;">
+                            <li>✓ Proxy generation affects timeline performance</li>
+                            <li>✓ Color space tags must be set before editing</li>
+                            <li>✓ Folder structure determines relinking success</li>
+                        </ul>
+                        <div class="why-order-matters">
+                            <h4>⚡ Sequence Impact</h4>
+                            <p>If you color-correct then reorganize media, Resolve loses the connection between color grades and source files. The Color page references Media Pool IDs.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Step 2: Rough Cut -->
+            <div class="step-card" style="color: var(--step-2)" onclick="toggleStep(this)">
+                <div class="step-header">
+                    <span class="step-number">02</span>
+                    <div>
+                        <div class="step-title">Rough Cut & Story Structure</div>
+                        <div style="color: var(--text-secondary); font-size: 0.9rem;">Edit before you polish</div>
+                    </div>
+                    <span class="step-module">Edit Page</span>
+                </div>
+                <div class="step-content">
+                    <div class="visual-aid">
+                        <div style="width: 100%; height: 60px; background: #0f0f0f; border-radius: 4px; position: relative; overflow: hidden; border: 1px solid #333;">
+                            <div style="position: absolute; left: 5%; width: 20%; height: 100%; background: var(--step-2); opacity: 0.3;"></div>
+                            <div style="position: absolute; left: 30%; width: 15%; height: 100%; background: var(--step-2); opacity: 0.5;"></div>
+                            <div style="position: absolute; left: 50%; width: 25%; height: 100%; background: var(--step-2); opacity: 0.3;"></div>
+                            <div style="position: absolute; left: 80%; width: 15%; height: 100%; background: var(--step-2); opacity: 0.5;"></div>
+                        </div>
+                        <p style="margin-top: 1rem; font-size: 0.9rem; color: var(--text-secondary);">
+                            Timeline structure determines node tree complexity
+                        </p>
+                    </div>
+                    <div>
+                        <h3 style="margin-bottom: 1rem; color: var(--step-2);">Why Second?</h3>
+                        <ul style="list-style: none; display: flex; flex-direction: column; gap: 0.5rem;">
+                            <li>✓ Compound clips simplify color node trees</li>
+                            <li>✓ Track hierarchy affects color application</li>
+                            <li>✓ Fusion compositions need edit lock</li>
+                        </ul>
+                        <div class="why-order-matters">
+                            <h4>⚡ Sequence Impact</h4>
+                            <p>Color correcting before the edit is locked means you'll redo grades when timing changes. Resolve's Color page references timecode—if the cut moves, the grade stays on the wrong frames.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Step 3: Sound Design -->
+            <div class="step-card" style="color: var(--step-3)" onclick="toggleStep(this)">
+                <div class="step-header">
+                    <span class="step-number">03</span>
+                    <div>
+                        <div class="step-title">Sound Design & Mix</div>
+                        <div style="color: var(--text-secondary); font-size: 0.9rem;">Hear before you color</div>
+                    </div>
+                    <span class="step-module">Fairlight</span>
+                </div>
+                <div class="step-content">
+                    <div class="visual-aid">
+                        <div style="width: 100%; height: 100px; display: flex; align-items: flex-end; gap: 2px; padding: 10px;">
+                            <div style="flex: 1; background: var(--step-3); height: 40%; border-radius: 2px 2px 0 0; animation: wave 1s infinite;"></div>
+                            <div style="flex: 1; background: var(--step-3); height: 70%; border-radius: 2px 2px 0 0; animation: wave 1.2s infinite;"></div>
+                            <div style="flex: 1; background: var(--step-3); height: 30%; border-radius: 2px 2px 0 0; animation: wave 0.8s infinite;"></div>
+                            <div style="flex: 1; background: var(--step-3); height: 90%; border-radius: 2px 2px 0 0; animation: wave 1.1s infinite;"></div>
+                            <div style="flex: 1; background: var(--step-3); height: 50%; border-radius: 2px 2px 0 0; animation: wave 0.9s infinite;"></div>
+                        </div>
+                        <style>
+                            @keyframes wave {
+                                0%, 100% { opacity: 0.5; transform: scaleY(1); }
+                                50% { opacity: 1; transform: scaleY(1.2); }
+                            }
+                        </style>
+                        <p style="margin-top: 1rem; font-size: 0.9rem; color: var(--text-secondary);">
+                            Audio levels affect visual perception of color
+                        </p>
+                    </div>
+                    <div>
+                        <h3 style="margin-bottom: 1rem; color: var(--step-3);">Why Third?</h3>
+                        <ul style="list-style: none; display: flex; flex-direction: column; gap: 0.5rem;">
+                            <li>✓ Loud audio makes images appear brighter (perception)</li>
+                            <li>✓ Dialogue clarity determines shot selection</li>
+                            <li>✓ Music tempo affects pacing and color timing</li>
+                        </ul>
+                        <div class="why-order-matters">
+                            <h4>⚡ Sequence Impact</h4>
+                            <p>Psychoacoustics: viewers perceive warmer colors when audio is compressed/loud. If you color before final mix, you may over-correct warmth that disappears after audio processing.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Step 4: Visual Effects -->
+            <div class="step-card" style="color: var(--step-4)" onclick="toggleStep(this)">
+                <div class="step-header">
+                    <span class="step-number">04</span>
+                    <div>
+                        <div class="step-title">VFX & Motion Graphics</div>
+                        <div style="color: var(--text-secondary); font-size: 0.9rem;">Fix before you grade</div>
+                    </div>
+                    <span class="step-module">Fusion</span>
+                </div>
+                <div class="step-content">
+                    <div class="visual-aid">
+                        <div class="node-editor-viz" id="step4-viz">
+                            <div class="node" style="left: 5%; top: 30%;">MediaIn</div>
+                            <div class="node active" style="left: 35%; top: 15%;">Keying</div>
+                            <div class="node active" style="left: 35%; top: 45%;">Tracking</div>
+                            <div class="node" style="left: 65%; top: 30%;">Merge</div>
+                            <div class="node" style="left: 85%; top: 30%;">MediaOut</div>
+                            <div class="connection" style="left: 20%; top: 38%; width: 12%; transform: rotate(-20deg);"></div>
+                            <div class="connection" style="left: 20%; top: 38%; width: 12%; transform: rotate(20deg);"></div>
+                            <div class="connection active" style="left: 50%; top: 23%; width: 12%; transform: rotate(20deg);"></div>
+                            <div class="connection active" style="left: 50%; top: 53%; width: 12%; transform: rotate(-20deg);"></div>
+                            <div class="connection" style="left: 80%; top: 38%; width: 12%;"></div>
+                        </div>
+                        <p style="margin-top: 1rem; font-size: 0.9rem; color: var(--text-secondary);">
+                            Fusion outputs affect color space
+                        </p>
+                    </div>
+                    <div>
+                        <h3 style="margin-bottom: 1rem; color: var(--step-4);">Why Fourth?</h3>
+                        <ul style="list-style: none; display: flex; flex-direction: column; gap: 0.5rem;">
+                            <li>✓ Green screen spill affects color keys</li>
+                            <li>✓ CGI elements need matching color space</li>
+                            <li>✓ Tracking data stabilizes power windows</li>
+                        </ul>
+                        <div class="why-order-matters">
+                            <h4>⚡ Sequence Impact</h4>
+                            <p>Color correcting before keying means you're grading green spill that will be removed. Fusion processes AFTER Color page in the pipeline—grades applied before VFX are calculated on wrong pixels.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Step 5: Color Correction -->
+            <div class="step-card" style="color: var(--step-5)" onclick="toggleStep(this)">
+                <div class="step-header">
+                    <span class="step-number">05</span>
+                    <div>
+                        <div class="step-title">Color Correction & Grading</div>
+                        <div style="color: var(--text-secondary); font-size: 0.9rem;">The sacred stage</div>
+                    </div>
+                    <span class="step-module">Color Page</span>
+                </div>
+                <div class="step-content">
+                    <div class="visual-aid">
+                        <div class="color-flow-demo" id="colorFlow">
+                            <div class="color-clip" id="clip1" style="left: 5%; width: 20%; background: #8B4513;"></div>
+                            <div class="color-clip" id="clip2" style="left: 30%; width: 25%; background: #CD853F;"></div>
+                            <div class="color-clip" id="clip3" style="left: 60%; width: 15%; background: #D2691E;"></div>
+                            <div class="color-clip" id="clip4" style="left: 80%; width: 15%; background: #8B4513;"></div>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; margin-top: 0.5rem; font-size: 0.7rem; font-family: 'JetBrains Mono', monospace;">
+                            <span>Input</span>
+                            <span>Balance</span>
+                            <span>Look</span>
+                            <span>Output</span>
+                        </div>
+                        <p style="margin-top: 1rem; font-size: 0.9rem; color: var(--text-secondary);">
+                            Node tree: Serial → Parallel → Layer
+                        </p>
+                    </div>
+                    <div>
+                        <h3 style="margin-bottom: 1rem; color: var(--step-5);">Why Fifth? (The Critical Rule)</h3>
+                        <ul style="list-style: none; display: flex; flex-direction: column; gap: 0.5rem;">
+                            <li>✓ RAW decoding happens here, not in Edit</li>
+                            <li>✓ Color space transform needs final pixel data</li>
+                            <li>✓ HDR grading requires complete composition</li>
+                        </ul>
+                        <div class="why-order-matters">
+                            <h4>⚡ Sequence Impact</h4>
+                            <p>This is the point of no return. If you grade before VFX, you're grading proxy/placeholder pixels. If you grade before audio, you can't match color to mood. The Color page processes the FINAL image from Fusion.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Step 6: Delivery -->
+            <div class="step-card" style="color: var(--step-6)" onclick="toggleStep(this)">
+                <div class="step-header">
+                    <span class="step-number">06</span>
+                    <div>
+                        <div class="step-title">Delivery & Render</div>
+                        <div style="color: var(--text-secondary); font-size: 0.9rem;">Output with intent</div>
+                    </div>
+                    <span class="step-module">Deliver Page</span>
+                </div>
+                <div class="step-content">
+                    <div class="visual-aid">
+                        <div style="width: 100%; height: 150px; background: #0f0f0f; border-radius: 8px; display: flex; align-items: center; justify-content: center; border: 1px solid #333; position: relative; overflow: hidden;">
+                            <div style="position: absolute; inset: 0; background: linear-gradient(90deg, transparent 0%, rgba(6, 182, 212, 0.1) 50%, transparent 100%); animation: scan 2s infinite;"></div>
+                            <div style="font-family: 'JetBrains Mono', monospace; font-size: 0.8rem; color: var(--step-6);">
+                                Rendering... <span id="renderPercent">0</span>%
+                            </div>
+                        </div>
+                        <style>
+                            @keyframes scan {
+                                0% { transform: translateX(-100%); }
+                                100% { transform: translateX(100%); }
+                            }
+                        </style>
+                        <p style="margin-top: 1rem; font-size: 0.9rem; color: var(--text-secondary);">
+                            Color management in delivery affects final look
+                        </p>
+                    </div>
+                    <div>
+                        <h3 style="margin-bottom: 1rem; color: var(--step-6);">Why Last?</h3>
+                        <ul style="list-style: none; display: flex; flex-direction: column; gap: 0.5rem;">
+                            <li>✓ Output color space transform (Rec.709 vs P3)</li>
+                            <li>✓ Compression affects perceived contrast</li>
+                            <li>✓ No return to Color without re-rendering</li>
+                        </ul>
+                        <div class="why-order-matters">
+                            <h4>⚡ Sequence Impact</h4>
+                            <p>Deliver page applies the final Output Color Space transform. If you notice a color issue here, you MUST go back to Color page—there are no color controls in Deliver. This is why the order is sacred.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Interactive Sequence Game -->
+        <div class="interactive-demo">
+            <h2 class="demo-title">🎯 Test Your Knowledge: The Sacred Order</h2>
+            <p style="text-align: center; color: var(--text-secondary); margin-bottom: 2rem;">
+                Drag the steps into the correct sequence. Remember: Color Correction is step 5!
+            </p>
+            
+            <div class="sequence-game" id="sequenceGame">
+                <div class="sequence-slot" data-position="0" ondrop="drop(event)" ondragover="allowDrop(event)">
+                    <span style="color: var(--text-secondary); font-size: 0.8rem;">STEP 1</span>
+                </div>
+                <div class="sequence-slot" data-position="1" ondrop="drop(event)" ondragover="allowDrop(event)">
+                    <span style="color: var(--text-secondary); font-size: 0.8rem;">STEP 2</span>
+                </div>
+                <div class="sequence-slot" data-position="2" ondrop="drop(event)" ondragover="allowDrop(event)">
+                    <span style="color: var(--text-secondary); font-size: 0.8rem;">STEP 3</span>
+                </div>
+                <div class="sequence-slot" data-position="3" ondrop="drop(event)" ondragover="allowDrop(event)">
+                    <span style="color: var(--text-secondary); font-size: 0.8rem;">STEP 4</span>
+                </div>
+                <div class="sequence-slot" data-position="4" ondrop="drop(event)" ondragover="allowDrop(event)">
+                    <span style="color: var(--text-secondary); font-size: 0.8rem;">STEP 5</span>
+                </div>
+                <div class="sequence-slot" data-position="5" ondrop="drop(event)" ondragover="allowDrop(event)">
+                    <span style="color: var(--text-secondary); font-size: 0.8rem;">STEP 6</span>
+                </div>
+            </div>
+
+            <div class="pool" id="itemPool">
+                <div class="draggable-item" draggable="true" ondragstart="drag(event)" data-step="0" style="border-color: var(--step-1);">
+                    📁 Media Import
+                </div>
+                <div class="draggable-item" draggable="true" ondragstart="drag(event)" data-step="1" style="border-color: var(--step-2);">
+                    ✂️ Rough Cut
+                </div>
+                <div class="draggable-item" draggable="true" ondragstart="drag(event)" data-step="2" style="border-color: var(--step-3);">
+                    🔊 Sound Design
+                </div>
+                <div class="draggable-item" draggable="true" ondragstart="drag(event)" data-step="3" style="border-color: var(--step-4);">
+                    ✨ VFX & Fusion
+                </div>
+                <div class="draggable-item" draggable="true" ondragstart="drag(event)" data-step="4" style="border-color: var(--step-5);">
+                    🎨 Color Correction
+                </div>
+                <div class="draggable-item" draggable="true" ondragstart="drag(event)" data-step="5" style="border-color: var(--step-6);">
+                    📤 Delivery
+                </div>
+            </div>
+
+            <div class="controls">
+                <button onclick="checkSequence()">✓ Check Order</button>
+                <button onclick="resetGame()">↺ Reset</button>
+                <button class="primary" onclick="revealCorrect()">👁 Reveal Answer</button>
+            </div>
+
+            <div class="result-message" id="resultMessage"></div>
+        </div>
+
+        <footer style="text-align: center; margin-top: 4rem; padding-top: 2rem; border-top: 1px solid var(--resolve-border); color: var(--text-secondary);">
+            <p>Built for visual & kinetic learners • DaVinci Resolve 18 Workflow Guide</p>
+            <p style="font-size: 0.8rem; margin-top: 1rem;">Remember: Node trees flow left-to-right. Your workflow should too.</p>
+        </footer>
+    </div>
+
+    <script>
+        // Progress bar
+        window.addEventListener('scroll', () => {
+            const winScroll = document.body.scrollTop || document.documentElement.scrollTop;
+            const height = document.documentElement.scrollHeight - document.documentElement.clientHeight;
+            const scrolled = (winScroll / height) * 100;
+            document.getElementById("progressBar").style.width = scrolled + "%";
+        });
+
+        // Step card toggle
+        function toggleStep(card) {
+            // Close all others
+            document.querySelectorAll('.step-card').forEach(c => {
+                if (c !== card) c.classList.remove('active');
+            });
+            // Toggle current
+            card.classList.toggle('active');
+            
+            // Animate color flow if it's the color step
+            if (card.style.color === 'var(--step-5)' && card.classList.contains('active')) {
+                animateColorFlow();
+            }
+        }
+
+        // Animate color correction visualization
+        function animateColorFlow() {
+            const clips = ['clip1', 'clip2', 'clip3', 'clip4'];
+            const colors = [
+                ['#8B4513', '#A0522D', '#CD853F', '#DEB887'], // Input (flat/log)
+                ['#4a3728', '#6b4423', '#8b6914', '#a0522d'], // Balance (corrected)
+                ['#2d1b0e', '#4a3728', '#d4af37', '#8b4513'], // Look (graded)
+                ['#1a0f08', '#2d1b0e', '#8b7355', '#6b4423']  // Output (final)
+            ];
+            
+            clips.forEach((clipId, idx) => {
+                setTimeout(() => {
+                    const clip = document.getElementById(clipId);
+                    clip.style.background = colors[1][idx];
+                    setTimeout(() => {
+                        clip.style.background = colors[2][idx];
+                        setTimeout(() => {
+                            clip.style.background = colors[3][idx];
+                        }, 400);
+                    }, 400);
+                }, idx * 200);
+            });
+        }
+
+        // Drag and drop game
+        let draggedElement = null;
+
+        function allowDrop(ev) {
+            ev.preventDefault();
+        }
+
+        function drag(ev) {
+            draggedElement = ev.target;
+            ev.target.classList.add('dragging');
+            ev.dataTransfer.effectAllowed = "move";
+        }
+
+        function drop(ev) {
+            ev.preventDefault();
+            if (draggedElement) {
+                draggedElement.classList.remove('dragging');
+                const slot = ev.target.closest('.sequence-slot');
+                if (slot && !slot.querySelector('.draggable-item')) {
+                    slot.appendChild(draggedElement);
+                }
+            }
+        }
+
+        function checkSequence() {
+            const slots = document.querySelectorAll('.sequence-slot');
+            let correct = 0;
+            let allFilled = true;
+
+            slots.forEach((slot, index) => {
+                const item = slot.querySelector('.draggable-item');
+                slot.classList.remove('correct', 'wrong');
+                
+                if (!item) {
+                    allFilled = false;
+                    return;
+                }
+                
+                const stepIndex = parseInt(item.getAttribute('data-step'));
+                if (stepIndex === index) {
+                    slot.classList.add('correct');
+                    correct++;
+                } else {
+                    slot.classList.add('wrong');
+                }
+            });
+
+            const result = document.getElementById('resultMessage');
+            if (!allFilled) {
+                result.innerHTML = '<span class="error-text">Please fill all steps first!</span>';
+            } else if (correct === 6) {
+                result.innerHTML = '<span class="success-text">🎉 Perfect! You understand the sacred order!</span>';
+                celebrate();
+            } else {
+                result.innerHTML = `<span class="error-text">❌ ${6 - correct} steps out of order. Remember: Color Correction must come AFTER VFX but BEFORE Delivery!</span>`;
+            }
+        }
+
+        function resetGame() {
+            const pool = document.getElementById('itemPool');
+            const items = document.querySelectorAll('.draggable-item');
+            const slots = document.querySelectorAll('.sequence-slot');
+            
+            slots.forEach(slot => {
+                slot.classList.remove('correct', 'wrong');
+                slot.innerHTML = `<span style="color: var(--text-secondary); font-size: 0.8rem;">STEP ${parseInt(slot.getAttribute('data-position')) + 1}</span>`;
+            });
+            
+            items.forEach(item => {
+                item.classList.remove('dragging');
+                pool.appendChild(item);
+            });
+            
+            document.getElementById('resultMessage').innerHTML = '';
+        }
+
+        function revealCorrect() {
+            resetGame();
+            const slots = document.querySelectorAll('.sequence-slot');
+            const items = Array.from(document.querySelectorAll('.draggable-item'));
+            
+            slots.forEach((slot, index) => {
+                const correctItem = items.find(item => parseInt(item.getAttribute('data-step')) === index);
+                if (correctItem) {
+                    slot.innerHTML = '';
+                    slot.appendChild(correctItem);
+                    slot.classList.add('correct');
+                }
+            });
+            
+            document.getElementById('resultMessage').innerHTML = '<span class="success-text">The correct order ensures color correction works on final pixels!</span>';
+        }
+
+        function celebrate() {
+            // Simple celebration animation
+            const cards = document.querySelectorAll('.step-card');
+            cards.forEach((card, index) => {
+                setTimeout(() => {
+                    card.style.transform = 'scale(1.02)';
+                    setTimeout(() => {
+                        card.style.transform = '';
+                    }, 200);
+                }, index * 100);
+            });
+        }
+
+        // Simulate render progress on delivery step
+        setInterval(() => {
+            const percent = document.getElementById('renderPercent');
+            if (percent) {
+                let current = parseInt(percent.textContent);
+                if (current < 100) {
+                    percent.textContent = current + 1;
+                } else {
+                    percent.textContent = 0;
+                }
+            }
+        }, 100);
+
+        // Initialize first step open
+        window.addEventListener('load', () => {
+            document.querySelector('.step-card').classList.add('active');
+        });
+    </script>
+</body>
+</html>
